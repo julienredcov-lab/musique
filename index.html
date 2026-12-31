@@ -191,7 +191,7 @@ html,body{overscroll-behavior-y:contain}.eqh{display:flex;justify-content:space-
   </div>
   <nav class="tabs">
     <button id="tab-home" onclick="go('home')"><i>🎉</i>Soirée</button>
-    <button id="tab-lists" onclick="go('lists')"><i>📚</i>Dossiers</button><button id="tab-sel" onclick="openSel()"><i>⭐</i>Sélection <em id="selN"></em></button>
+    <button id="tab-lists" onclick="go('lists')"><i>📚</i>Dossiers</button><button id="tab-sel" onclick="openSel()"><i>📌</i>Sélection <em id="selN"></em></button>
     <button id="tab-player" onclick="go('player')"><i>🎧</i>Lecteur</button>
   </nav>
 </div>
@@ -253,7 +253,7 @@ function spQuery(tr){return ((tr.a?tr.a.split(/,| feat\.| ft\.| x |&/i)[0]+' ':'
 /* ---------- sélection ---------- */
 function selList(){let m=myList('usel');if(!m){m={id:'usel',name:'Ma sélection',tracks:[],created:Date.now()};S.lists.push(m)}return m}
 const inSel=id=>{const m=myList('usel');return !!m&&m.tracks.includes(id)};
-function toggleSel(id){const m=selList();const i=m.tracks.indexOf(id);if(i>=0){m.tracks.splice(i,1);toast('Retiré de ta sélection')}else{m.tracks.push(id);toast('⭐ Ajouté à ta sélection ('+m.tracks.length+')')}putList(m);updSelN();return i<0}
+function toggleSel(id){const m=selList();const i=m.tracks.indexOf(id);if(i>=0){m.tracks.splice(i,1);toast('Retiré de ta sélection')}else{m.tracks.push(id);toast('📌 Ajouté à ta sélection ('+m.tracks.length+')')}putList(m);updSelN();return i<0}
 function updSelN(){const e=document.getElementById('selN');if(!e)return;const m=myList('usel');const n=m?m.tracks.length:0;e.textContent=n?n:'';e.style.display=n?'inline-block':'none'}
 function openSel(){stack=[];document.getElementById('q').value='';qtxt='';document.getElementById('qx').style.display='none';view='list';cl='usel';limit=150;onlyHits=false;render();scrollTo(0,0)}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
@@ -404,7 +404,7 @@ function bindFolders(){view_.querySelectorAll('[data-folder]').forEach(b=>b.oncl
 function renderLists(){const rated=Object.values(S.ratings).filter(Boolean).length;
  let h=`<button class="allc" data-open="ALL"><b>🎵</b><span><strong>Toute ma musique</strong><small>${allIds().length.toLocaleString('fr-FR')} titres sans doublons, les meilleurs d’abord</small></span><i>›</i></button>`;
  h+=`<h2>📚 Mes dossiers Engine DJ</h2><div class="folders">`+kidsOf(0).map(l=>frow(l)).join('')+`</div>`;
- h+=`<h2>⭐ Mes listes <small>${S.lists.filter(l=>l.id!=='usel').length}</small></h2><div class="folders">`+S.lists.filter(l=>l.id!=='usel').map(l=>`<button class="frow" data-open="${l.id}"><div class="fi">⭐</div><div class="ft"><b>${esc(l.name)}</b><span>${l.tracks.length} titres</span></div><span class="chev">›</span></button>`).join('')+`</div><button class="btn ghost wide" onclick="newList()">＋ Nouvelle liste</button>`;
+ h+=`<h2>📋 Mes listes <small>${S.lists.filter(l=>l.id!=='usel').length}</small></h2><div class="folders">`+S.lists.filter(l=>l.id!=='usel').map(l=>`<button class="frow" data-open="${l.id}"><div class="fi">📋</div><div class="ft"><b>${esc(l.name)}</b><span>${l.tracks.length} titres</span></div><span class="chev">›</span></button>`).join('')+`</div><button class="btn ghost wide" onclick="newList()">＋ Nouvelle liste</button>`;
  h+=`<h2>🛠️ Outils</h2><div class="act"><button onclick="askImport()"><i>📥</i>Importer ou ajouter de la musique <span style="margin-left:auto;color:var(--mut)">${OF.size} dans l’appli</span></button><button onclick="exportNotes()"><i>⭐</i>Exporter mes notes pour Engine DJ <span style="margin-left:auto;color:var(--mut)">${rated}</span></button><button class="danger" onclick="confirmClear()"><i>🗑</i>Retirer la musique de l’appli</button></div>`;
  view_.innerHTML=h;view_.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openList(b.dataset.open));bindFolders();updSync()}
 function renderList(){const l=getList(cl);if(!l){go('home');return}const mine=!!l.mine;const engineFolder=l.engine;const kids=engineFolder?kidsOf(l.id):[];
@@ -456,7 +456,7 @@ function sheetTrack(id,ctxId){const tr=T.get(id);const mine=ctxId&&ctxId.startsW
  openSheet(`<h4>${esc(tr.t)}</h4><div class="sub">${esc(tr.a||'—')}${tr.y?' · '+tr.y:''}${tr.b?' · '+tr.b+' BPM':''} ${FILES.size?(hasFile(tr)?'· 🟢 sur le téléphone':'· pas sur le téléphone'):''}</div>
  <div class="stars">${[1,2,3,4,5].map(n=>`<button class="${n<=st?'on':''}" data-star="${n}">★</button>`).join('')}</div>
  ${hasFile(tr)?(queue.i>=0?`<button class="go" data-a="next">⏭ Jouer juste après</button>`:`<button class="go" data-a="play">▶ Lire maintenant</button>`):`<button class="go" data-a="fetch">📥 Récupérer et jouer juste après</button><p class="help" style="margin:-4px 0 12px">Ce morceau n’est pas encore dans l’appli. Dans le sélecteur : ☰ → <b>Drive</b> (ou ton téléphone) → Musique → mes playlists → touche le morceau.</p>`}
- <div class="act">${hasFile(tr)?(queue.i>=0?`<button data-a="play"><i>▶</i>Lire tout de suite</button>`:`<button data-a="next"><i>⏭</i>Jouer juste après</button>`):''}<button data-a="sel"><i>${inSel(id)?'✓':'⭐'}</i>${inSel(id)?'Retirer de ma sélection':'Ajouter à ma sélection'}</button>
+ <div class="act">${hasFile(tr)?(queue.i>=0?`<button data-a="play"><i>▶</i>Lire tout de suite</button>`:`<button data-a="next"><i>⏭</i>Jouer juste après</button>`):''}<button data-a="sel"><i>${inSel(id)?'✓':'📌'}</i>${inSel(id)?'Retirer de ma sélection':'Ajouter à ma sélection'}</button>
  <button data-a="add"><i>📋</i>Ajouter à une autre liste…</button>
  ${mine?`<button data-a="up"><i>⬆</i>Monter</button><button data-a="down"><i>⬇</i>Descendre</button><button data-a="rm" class="danger"><i>🗑</i>Retirer de la liste</button>`:''}</div>`);
  sheet.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const n=+b.dataset.star;putRating(tr,stars(tr)===n?0:n);sheet.querySelectorAll('[data-star]').forEach(x=>x.classList.toggle('on',+x.dataset.star<=S.ratings[id]));toast(S.ratings[id]?'⭐'.repeat(S.ratings[id]):'Note effacée');render()});
@@ -468,14 +468,14 @@ function sheetTrack(id,ctxId){const tr=T.get(id);const mine=ctxId&&ctxId.startsW
   if(a==='sel'){toggleSel(id);closeSheet();render()}
   if(a==='spok'){putSpot(id,!S.spot[id]);closeSheet();render()}
   if(mine){const m=myList(ctxId);const i=m.tracks.indexOf(id);if(a==='up'&&i>0){[m.tracks[i-1],m.tracks[i]]=[m.tracks[i],m.tracks[i-1]]}if(a==='down'&&i<m.tracks.length-1){[m.tracks[i+1],m.tracks[i]]=[m.tracks[i],m.tracks[i+1]]}if(a==='rm'){m.tracks.splice(i,1);toast('Retiré')}if(['up','down','rm'].includes(a)){putList(m);closeSheet();render()}}})}
-function pickListFor(ids){openSheet(`<h4>Ajouter à…</h4><div class="sub">${ids.length} titre${ids.length>1?'s':''}</div><div class="act"><button data-new="1"><i>＋</i><b>Nouvelle liste…</b></button>${S.lists.map(l=>`<button data-l="${l.id}"><i>⭐</i>${esc(l.name)} <span style="color:var(--mut);margin-left:auto">${l.tracks.length}</span></button>`).join('')}</div>`);
+function pickListFor(ids){openSheet(`<h4>Ajouter à…</h4><div class="sub">${ids.length} titre${ids.length>1?'s':''}</div><div class="act"><button data-new="1"><i>＋</i><b>Nouvelle liste…</b></button>${S.lists.map(l=>`<button data-l="${l.id}"><i>📋</i>${esc(l.name)} <span style="color:var(--mut);margin-left:auto">${l.tracks.length}</span></button>`).join('')}</div>`);
  sheet.querySelector('[data-new]').onclick=()=>newList(ids);
  sheet.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const m=myList(b.dataset.l);let n=0;ids.forEach(id=>{if(!m.tracks.includes(id)){m.tracks.push(id);n++}});putList(m);closeSheet();toast(`➕ ${n} ajouté${n>1?'s':''} à « ${m.name} »`);render()})}
 function newList(ids){openSheet(`<h4>Nouvelle liste</h4><div class="sub">Donne-lui un nom</div><input class="field" id="ln" placeholder="Ex. Apéro chez Seb" maxlength="40"><button class="btn prim" style="width:100%" id="lok">Créer</button>`);const i=document.getElementById('ln');setTimeout(()=>i.focus(),250);
  const ok=()=>{const name=i.value.trim()||'Ma liste';const l={id:'u'+Date.now(),name,tracks:(ids||[]).slice(),created:Date.now()};S.lists.push(l);putList(l);closeSheet();toast('⭐ Liste « '+name+' » créée');if(!ids||!ids.length){openList(l.id)}else render()};document.getElementById('lok').onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}}
 function sheetList(l,ids){const mine=!!l.mine;
  openSheet(`<h4>${esc(l.name)}</h4><div class="sub">${ids.length} titres</div><div class="act">
- <button data-a="top30"><i>⭐</i>Nouvelle liste avec les 30 meilleurs</button><button data-a="all"><i>➕</i>Tout ajouter à une liste…</button>
+ <button data-a="top30"><i>🏆</i>Nouvelle liste avec les 30 meilleurs</button><button data-a="all"><i>➕</i>Tout ajouter à une liste…</button>
  ${mine?`<button data-a="ren"><i>✏️</i>Renommer</button><button data-a="dup"><i>⧉</i>Dupliquer</button><button data-a="del" class="danger"><i>🗑</i>Supprimer la liste</button>`:''}</div>
 `);
  sheet.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;const txt=ids.map(id=>{const t=T.get(id);return (t.a?t.a+' - ':'')+t.t}).join('\n');
