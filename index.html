@@ -149,6 +149,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .inspot{margin-top:8px;font-size:14px;opacity:.95}
 button.go{width:100%;border:0;cursor:pointer}
 .spr3{display:flex;gap:8px}.spr3 .spr2{flex:1}.spr3 .pl{flex:none;width:58px;border-radius:16px;background:#1a0b2e;color:#fff;font-size:20px}.big1{width:100%;min-height:54px;font-size:17px;margin:4px 0 12px;position:relative;z-index:1}.jk button{background:#fff!important;color:#1a0b2e!important}
+html,body{overscroll-behavior-y:contain}.eqh{display:flex;justify-content:space-between;align-items:center;background:none;border:0;color:inherit;padding:0;font:inherit}
 .allc.imp{background:linear-gradient(135deg,#7c3aed,#db2777)}
 .allc{display:flex;align-items:center;gap:14px;width:100%;margin:14px 0 4px;padding:16px;border-radius:20px;background:linear-gradient(135deg,#1db954,#0e7a3a);color:#fff;text-align:left}.allc b{font-size:30px}.allc span{flex:1;display:flex;flex-direction:column}.allc strong{font-size:18px}.allc small{opacity:.9;font-size:13px}.allc i{font-style:normal;font-size:26px}
 .more.add{font-size:22px;color:#1ed760;font-weight:800}.more.add.in{color:#fbbf24}
@@ -308,7 +309,7 @@ function askImport(){openSheet(`<h4>📥 Importer ta musique</h4><div class="sub
 /* ---------- musique stockée dans l'appli (OPFS) ---------- */
 let STORE=null;const OF=new Map();const BL=new Map(),RES=new Map();
 const fkey=name=>norm(String(name).normalize('NFC').replace(/\.[a-z0-9]{2,4}$/i,''));
-async function initStore(){try{if(!navigator.storage||!navigator.storage.getDirectory)throw 0;await withTimeout((async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('mp3',{create:true});for await(const [name,h] of dir.entries()){if(h.kind==='file')OF.set(fkey(name),h)}STORE=dir})(),6000)}catch(e){console.log('store',e);STORE=null}
+async function initStore(){try{if(!navigator.storage||!navigator.storage.getDirectory)throw 0;await withTimeout((async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('mp3',{create:true});const byName=new Map();for await(const [name,h] of dir.entries()){if(h.kind==='file'){OF.set(fkey(name),h);byName.set(name,h)}}for(const k in ALIAS){const h=byName.get(ALIAS[k]);if(h&&!OF.has(k))OF.set(k,h)}STORE=dir})(),6000)}catch(e){console.log('store',e);STORE=null}
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
  updPill();render()}
 const hasFile=tr=>!!tr&&(FILES.has(tr.f)||OF.has(tr.f));
@@ -316,15 +317,18 @@ function trimCache(){const keep=new Set(decks.map(d=>d.id));queue.ids.slice(Math
 function getUrl(tr){if(RES.has(tr.id))return Promise.resolve(RES.get(tr.id));if(BL.has(tr.id))return BL.get(tr.id);
  const p=(async()=>{let f=FILES.get(tr.f);if(!f){const h=OF.get(tr.f);if(!h)throw new Error('absent');f=await h.getFile()}const u=URL.createObjectURL(f);RES.set(tr.id,u);trimCache();return u})();
  BL.set(tr.id,p);p.catch(()=>BL.delete(tr.id));return p}
-let importing=false;
+let importing=false,pendingNext=null;const AKEY='musique-alias';let ALIAS={};try{ALIAS=JSON.parse(localStorage.getItem(AKEY)||'{}')||{}}catch(e){ALIAS={}}
 async function importFiles(list){const files=[...list].filter(f=>/\.(mp3|m4a|aac|flac|wav|ogg)$/i.test(f.name)||(f.type||'').startsWith('audio'));if(!files.length){toast('Aucun fichier audio choisi');return}
- const tot=files.reduce((x,f)=>x+f.size,0);if(!STORE||!('createWritable' in FileSystemFileHandle.prototype)||tot>6e9){onFiles(files);toast(tot>6e9?`🎵 ${files.length} morceaux lus directement depuis le téléphone (sans copie)`:'Musique chargée pour cette session');return}
+ const tot=files.reduce((x,f)=>x+f.size,0);if(!STORE||!('createWritable' in FileSystemFileHandle.prototype)||tot>6e9){onFiles(files);if(pendingNext!=null){const tr=T.get(pendingNext);pendingNext=null;if(tr&&!hasFile(tr)&&files.length===1){FILES.set(tr.f,files[0])}if(tr&&hasFile(tr)){if(queue.i>=0)playNext(tr.id);else playQueue([tr.id],0,'')}}toast(tot>6e9?`🎵 ${files.length} morceaux lus directement depuis le téléphone (sans copie)`:'Musique chargée pour cette session');return}
  importing=true;let done=0,skipped=0,bytes=0;const total=files.reduce((a,f)=>a+f.size,0);
  openSheet(`<h4>📥 Import de ta musique</h4><div class="sub" id="impS">0 / ${files.length}</div><div class="rmb" style="height:10px;margin:14px 0"><i id="impB" style="width:0%"></i></div><p class="help">Laisse l’écran allumé. À faire une seule fois : ensuite la musique reste dans l’appli.</p>`);
  for(const f of files){const k=fkey(f.name);try{const old=OF.get(k);if(old){const of=await old.getFile();if(of.size===f.size){skipped++;done++;bytes+=f.size;continue}}
    const h=await STORE.getFileHandle(f.name,{create:true});const w=await h.createWritable();await w.write(f);await w.close();OF.set(k,h)}catch(e){console.log('import',f.name,e)}
   done++;bytes+=f.size;if(done%3===0||done===files.length){const sEl=document.getElementById('impS'),bEl=document.getElementById('impB');if(sEl)sEl.textContent=`${done} / ${files.length} · ${(bytes/1e9).toFixed(2)} Go sur ${(total/1e9).toFixed(2)} Go`;if(bEl)bEl.style.width=Math.round(100*bytes/total)+'%'}}
- importing=false;closeSheet();updPill();render();toast(`🎵 ${OF.size} morceaux dans l’appli`)}
+ importing=false;closeSheet();
+ if(pendingNext!=null){const tr=T.get(pendingNext);pendingNext=null;if(tr&&!hasFile(tr)&&files.length===1&&STORE){try{const h=await STORE.getFileHandle(files[0].name);OF.set(tr.f,h);ALIAS[tr.f]=files[0].name;localStorage.setItem(AKEY,JSON.stringify(ALIAS))}catch(e){}}
+  if(tr&&hasFile(tr)){updPill();render();if(queue.i>=0)playNext(tr.id);else playQueue([tr.id],0,'');return}}
+ updPill();render();toast(`🎵 ${OF.size} morceaux dans l’appli`)}
 function confirmClear(){if(!OF.size){toast('Aucune musique dans l’appli');return}openSheet('<h4>Retirer la musique de l’appli ?</h4><div class="sub">Tes fichiers sur le téléphone ne sont pas touchés.</div><div class="act"><button class="danger" onclick="closeSheet();clearStore()"><i>🗑</i>Oui, retirer</button><button onclick="closeSheet()"><i>↩</i>Annuler</button></div>')}
 async function clearStore(){if(!STORE)return;for(const k of [...OF.keys()]){const h=OF.get(k);try{await STORE.removeEntry(h.name)}catch(e){}OF.delete(k)}updPill();render();toast('Musique retirée de l’appli')}
 const ready=tr=>!!tr&&(FILES.has(tr.f)||OF.has(tr.f));
@@ -333,10 +337,10 @@ function updPill(){const p=document.getElementById('filePill');const n=OF.size+F
 let ctx=null,pre,comp,bands=[],decks=[],cur=0,fading=false,queue={ids:[],i:-1,name:''},played=new Set();
 const FREQ=[60,230,910,3600,12000],FL=['Basses','Bas-méd','Médiums','Présence','Aigus'];
 const PRESETS={'Plat':[0,0,0,0,0],'Soirée':[5,2,-1,2,3],'Basses+':[8,4,0,0,1],'Voix':[-2,0,3,3,1],'Marshall':[3,1,-1,1,2]};
-function initAudio(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();pre=ctx.createGain();pre.gain.value=.85;let last=pre;
+function initAudio(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();ctx.onstatechange=()=>{if(ctx.state!=='running'&&wantPlay)setTimeout(()=>{try{ctx.resume()}catch(e){}},300)};pre=ctx.createGain();pre.gain.value=.85;let last=pre;
  FREQ.forEach((f,i)=>{const b=ctx.createBiquadFilter();b.type=i===0?'lowshelf':i===4?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1;b.gain.value=S.eq[i]||0;last.connect(b);last=b;bands.push(b)});
  comp=ctx.createDynamicsCompressor();comp.threshold.value=-3;comp.knee.value=6;comp.ratio.value=8;comp.attack.value=.003;comp.release.value=.25;last.connect(comp);comp.connect(ctx.destination);
- for(let i=0;i<2;i++){const el=new Audio();el.preload='auto';const src=ctx.createMediaElementSource(el);const g=ctx.createGain();g.gain.value=0;src.connect(g);g.connect(pre);const d={el,g,url:null,id:null};el.addEventListener('timeupdate',()=>tick(d));el.addEventListener('ended',()=>{if(decks[cur]===d&&!fading)next(false)});el.addEventListener('error',()=>{if(decks[cur]===d){toast('Fichier illisible, je passe au suivant');next(false)}});decks.push(d)}
+ for(let i=0;i<2;i++){const el=new Audio();el.preload='auto';const src=ctx.createMediaElementSource(el);const g=ctx.createGain();g.gain.value=0;src.connect(g);g.connect(pre);const d={el,g,url:null,id:null};el.addEventListener('timeupdate',()=>tick(d));el.addEventListener('ended',()=>{if(decks[cur]===d&&!fading)next(false)});el.addEventListener('pause',()=>{if(decks[cur]===d&&wantPlay&&!el.ended)setTimeout(tryResume,900);updPP()});el.addEventListener('play',()=>updPP());el.addEventListener('error',()=>{if(decks[cur]===d){toast('Fichier illisible, je passe au suivant');next(false)}});decks.push(d)}
  if('mediaSession' in navigator){const ms=navigator.mediaSession;ms.setActionHandler('play',()=>toggle(true));ms.setActionHandler('pause',()=>toggle(false));ms.setActionHandler('nexttrack',()=>next(true));ms.setActionHandler('previoustrack',()=>prev())}}
 async function load(d,tr){const u=await getUrl(tr);d.url=u;d.id=tr.id;d.el.src=u;d.el.currentTime=0}
 let playTok=0,busy=false;function setLoading(on,tr){const a=document.getElementById('miniA');if(on){document.getElementById('mini').classList.add('show');document.getElementById('miniT').textContent=tr.t;a.textContent='⏳ Chargement…'}}
@@ -348,26 +352,28 @@ async function startNow(tr){initAudio();const tok=++playTok;fading=false;busy=tr
  decks.forEach(d=>{d.g.gain.cancelScheduledValues(t0);d.g.gain.setValueAtTime(0,t0);d.el.pause()});cur=0;const d=decks[cur];
  if(!ready(tr))setLoading(true,tr);
  try{await load(d,tr)}catch(e){if(tok!==playTok)return;busy=false;skipBad(tr);return}
- if(tok!==playTok)return;busy=false;const t=ctx.currentTime;d.g.gain.setValueAtTime(1,t);d.el.play().catch(()=>{});onTrack(tr);wake()}
+ if(tok!==playTok)return;busy=false;wantPlay=true;const t=ctx.currentTime;d.g.gain.setValueAtTime(1,t);d.el.play().catch(()=>{});onTrack(tr);wake()}
 function skipBad(tr){toast('« '+tr.t+' » absent, suivant…');const ni=nextIndex();if(ni<0){toast('Fin de la liste');return}queue.i=ni;startNow(T.get(queue.ids[ni]))}
 function nextIndex(){return queue.i+1<queue.ids.length?queue.i+1:-1}
 async function next(withFade=true){if(!ctx||queue.i<0||busy||fading)return;const ni=nextIndex();if(ni<0){if(!withFade){toast('Fin de la liste 🎉')}return}queue.i=ni;const tr=T.get(queue.ids[ni]);const F=withFade?S.fade:0;
  if(F<=0.2||!ready(tr)){startNow(tr);return}
  const a=decks[cur],b=decks[1-cur];busy=true;try{await load(b,tr)}catch(e){busy=false;skipBad(tr);return}busy=false;const t=ctx.currentTime;b.g.gain.cancelScheduledValues(t);b.g.gain.setValueAtTime(0.0001,t);b.g.gain.linearRampToValueAtTime(1,t+F);
  a.g.gain.cancelScheduledValues(t);a.g.gain.setValueAtTime(a.g.gain.value||1,t);a.g.gain.linearRampToValueAtTime(0.0001,t+F);fading=true;setFade(true);
- b.el.play().catch(()=>{});cur=1-cur;onTrack(tr);setTimeout(()=>{a.el.pause();fading=false;setFade(false)},F*1000+150)}
+ wantPlay=true;b.el.play().catch(()=>{});cur=1-cur;onTrack(tr);setTimeout(()=>{a.el.pause();fading=false;setFade(false)},F*1000+150)}
 function prev(){if(!ctx||queue.i<0)return;const d=decks[cur];if(d.el.currentTime>5||queue.i===0){d.el.currentTime=0;return}queue.i--;startNow(T.get(queue.ids[queue.i]))}
 function tick(d){if(decks[cur]!==d||fading)return;const el=d.el;if(el.duration&&isFinite(el.duration)&&S.fade>0.2){if(el.duration-el.currentTime<=S.fade+.25&&nextIndex()>=0&&ready(T.get(queue.ids[nextIndex()])))next(true)}if(view==='player')updProg();else updMini()}
-function toggle(force){if(!ctx||queue.i<0){playQueue(REVIDS.flatMap(r=>LISTS.get(r).tracks),0,'Soirée Réveillon');return}const d=decks[cur];const play=force!=null?force:d.el.paused;ctx.resume();if(play){d.el.play().catch(()=>{});wake()}else{d.el.pause()}updPP()}
+let wantPlay=false,resumeHits=[];
+function toggle(force){if(!ctx||queue.i<0){playQueue(REVIDS.flatMap(r=>LISTS.get(r).tracks),0,'Soirée Réveillon');return}const d=decks[cur];const play=force!=null?force:d.el.paused;wantPlay=play;ctx.resume();if(play){d.el.play().catch(()=>{});wake()}else{decks.forEach(x=>x.el.pause())}updPP()}
+function tryResume(){const d=decks[cur];if(!wantPlay||!d||!d.el.paused||d.el.ended||fading||busy||!d.el.src)return;const now=Date.now();resumeHits=resumeHits.filter(t=>now-t<60000);if(resumeHits.length>=5)return;resumeHits.push(now);try{ctx.resume()}catch(e){}d.el.play().catch(()=>{})}
 function playNext(id){if(!hasFile(T.get(id))){toast('Ce morceau n’est pas dans l’appli');return}if(queue.i<0){playQueue([id],0,'');return}queue.ids.splice(queue.i+1,0,id);getUrl(T.get(id)).catch(()=>{});toast('⏭ Jouera juste après');if(view==='player')render()}
 function setFade(on){document.getElementById('fadeBadge').style.display=on?'block':'none'}
 function onTrack(tr){played.add(tr.id);{const n=queue.ids[queue.i+1];if(n&&T.get(n))getUrl(T.get(n)).catch(()=>{});const n2=queue.ids[queue.i+2];if(n2&&T.get(n2))setTimeout(()=>getUrl(T.get(n2)).catch(()=>{}),20000)}if(view==='home')updNow();document.getElementById('mini').classList.add('show');document.getElementById('miniT').textContent=tr.t;document.getElementById('miniA').textContent=tr.a;document.getElementById('miniArt').textContent=(tr.a||tr.t||'♪').trim().charAt(0).toUpperCase();
  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:tr.t,artist:tr.a,album:queue.name||'Réveillon 2026'})}catch(e){}}updPP();if(view==='player'||view==='list'||view==='search')render()}
-function updPP(){const p=decks[cur]&&!decks[cur].el.paused;document.getElementById('miniPP').textContent=p?'❚❚':'▶';const b=document.getElementById('bigPP');if(b)b.textContent=p?'❚❚':'▶';const c=document.getElementById('cover');if(c)c.classList.toggle('spin',!!p)}
+function updPP(){const p=decks[cur]&&!decks[cur].el.paused;try{if('mediaSession' in navigator)navigator.mediaSession.playbackState=p?'playing':'paused'}catch(e){}document.getElementById('miniPP').textContent=p?'❚❚':'▶';const b=document.getElementById('bigPP');if(b)b.textContent=p?'❚❚':'▶';const c=document.getElementById('cover');if(c)c.classList.toggle('spin',!!p)}
 function updMini(){const d=decks[cur];if(!d||!d.el.duration)return;document.getElementById('miniBar').style.width=(100*d.el.currentTime/d.el.duration)+'%'}
 function updProg(){updMini();const d=decks[cur];const s=document.getElementById('seek');if(!s||!d||!d.el.duration)return;if(!s.dragging)s.value=1000*d.el.currentTime/d.el.duration;document.getElementById('tcur').textContent=fmt(d.el.currentTime);document.getElementById('tdur').textContent=fmt(d.el.duration)}
 let lock=null;async function wake(){if(!S.wake||!('wakeLock' in navigator))return;try{if(!lock)lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&decks[cur]&&!decks[cur].el.paused)wake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantPlay)tryResume();if(decks[cur]&&!decks[cur].el.paused)wake()}});
 document.getElementById('miniPP').onclick=()=>toggle();document.getElementById('miniNx').onclick=()=>next(true);
 function setEq(i,v){S.eq[i]=+v;S.preset='Perso';if(bands[i])bands[i].gain.value=+v;save()}
 function preset(n){S.eq=PRESETS[n].slice();S.preset=n;bands.forEach((b,i)=>b.gain.value=S.eq[i]);save();render()}
@@ -380,7 +386,7 @@ function back(){if(stack.length){cl=stack.pop();render()}else go(cl&&(REVIDS.inc
 function sortTracks(ids,mode){const arr=ids.map(id=>T.get(id)).filter(Boolean);if(mode==='top')arr.sort((a,b)=>(b.s+stars(b)*1.5)-(a.s+stars(a)*1.5));return arr}
 function row(tr,i,ctxId,showRank=true){const st=stars(tr);const now=nowTr()&&nowTr().id===tr.id;const tg=tier(tr);
  return `<div class="tr${now?' now':''}" data-id="${tr.id}" data-ctx="${ctxId||''}" data-i="${i}"><div class="rk${tg===0?' hot':''}">${now?'🔊':showRank?(i+1):''}</div><span class="dot${hasFile(tr)?' ok':''}"></span><div class="mid"><b>${esc(tr.t)}</b><span>${tg<3?`<span class="tag t${tg}">${TIER[tg]}</span>`:''}${esc(tr.a||'—')}${tr.y?' · '+tr.y:''}${st?` <span class="st">${'★'.repeat(st)}</span>`:''}${S.spot[tr.id]?'<span class="sp">✓ Spotify</span>':''}</span></div>${ctxId==='usel'?`<button class="more" data-more="${tr.id}" aria-label="Options">⋯</button>`:`<button class="more add${inSel(tr.id)?' in':''}" data-add="${tr.id}" aria-label="Ajouter à ma sélection">${inSel(tr.id)?'✓':'＋'}</button>`}</div>`}
-function bindRows(root,ids,ctxId){root.querySelectorAll('.tr').forEach(el=>{el.onclick=e=>{const id=+el.dataset.id;const ad=e.target.closest('[data-add]');if(ad){const ok=toggleSel(id);ad.textContent=ok?'✓':'＋';ad.classList.toggle('in',ok);return}if(e.target.closest('.more')){sheetTrack(id,ctxId);return}const tr=T.get(id);if(!hasFile(tr)){sheetTrack(id,ctxId);return}const i=ids.indexOf(id);playQueue(ids,i<0?0:i,ctxId?(getList(ctxId)||{}).name:'Recherche')}})}
+function bindRows(root,ids,ctxId){root.querySelectorAll('.tr').forEach(el=>{el.onclick=e=>{const id=+el.dataset.id;const ad=e.target.closest('[data-add]');if(ad){const ok=toggleSel(id);ad.textContent=ok?'✓':'＋';ad.classList.toggle('in',ok);return}if(e.target.closest('.more')){sheetTrack(id,ctxId);return}const tr=T.get(id);if(!hasFile(tr)||queue.i>=0){sheetTrack(id,ctxId);return}const i=ids.indexOf(id);playQueue(ids,i<0?0:i,ctxId?(getList(ctxId)||{}).name:'Recherche')}})}
 /* ---------- views ---------- */
 function render(){const inSel=view==='list'&&cl==='usel';['home','lists','player','sel'].forEach(t=>document.getElementById('tab-'+t).classList.toggle('on',t==='sel'?inSel:view===t||(t==='lists'&&view==='list'&&!inSel&&!(cl&&(cl.startsWith('r')||REVIDS.includes(cl)||['52','53','54','55','56','57','58','59','60','61','62','63','REVALL'].includes(cl))))||(t==='home'&&view==='list'&&!inSel&&cl&&(REVIDS.includes(cl)||['52','53','54','55','56','57','58','59','60','61','62','63','REVALL'].includes(cl)))));updSelN();
  if(qtxt)return renderSearch();({home:renderHome,lists:renderLists,list:renderList,player:renderPlayer})[view]()}
@@ -429,11 +435,11 @@ const d=decks[cur];const up=queue.ids.slice(queue.i+1,queue.i+31).map(id=>T.get(
  <div class="ctrls"><button class="tg ${S.shuffle?'on':''}" id="shf" aria-label="Aléatoire">🔀</button><button onclick="prev()" aria-label="Précédent">⏮</button><button class="big" id="bigPP" onclick="toggle()">▶</button><button onclick="next(true)" aria-label="Suivant">⏭</button><button onclick="nowTr()&&sheetTrack(nowTr().id,'')" id="pmore" aria-label="Options">⋯</button></div>`+
  
  `<div class="card set"><div class="lbl">Fondu enchaîné <span id="fv">${S.fade?S.fade+' s':'désactivé'}</span></div><input type="range" id="fade" min="0" max="12" step="1" value="${S.fade}">
- <div class="lbl" style="margin-top:10px">Égaliseur <span>${esc(S.preset)}</span></div><div class="chips" style="padding-top:6px">${Object.keys(PRESETS).map(p=>`<button class="chip ${S.preset===p?'on':''}" data-pre="${p}">${p}</button>`).join('')}</div>
- <div class="eq">${FREQ.map((f,i)=>`<div><span>${S.eq[i]>0?'+':''}${S.eq[i]}</span><input type="range" min="-12" max="12" step="1" value="${S.eq[i]}" data-eq="${i}"><span>${FL[i]}</span></div>`).join('')}</div>
+ <button class="lbl eqh" id="eqT" style="margin-top:10px;width:100%">Égaliseur <span>${esc(S.preset)} ${S.eqOpen?'▴':'▾'}</span></button><div ${S.eqOpen?'':'hidden'}><div class="chips" style="padding-top:6px">${Object.keys(PRESETS).map(p=>`<button class="chip ${S.preset===p?'on':''}" data-pre="${p}">${p}</button>`).join('')}</div>
+ <div class="eq">${FREQ.map((f,i)=>`<div><span>${S.eq[i]>0?'+':''}${S.eq[i]}</span><input type="range" min="-12" max="12" step="1" value="${S.eq[i]}" data-eq="${i}"><span>${FL[i]}</span></div>`).join('')}</div></div>
  <div class="sw"><div><b>Garder l’écran allumé</b><div class="help">Conseillé pendant la soirée</div></div><button class="tog ${S.wake?'on':''}" id="wk"></button></div></div>
  <h2>À suivre <small>${queue.name?esc(queue.name):''}</small></h2>${up.length?up.map((t,i)=>`<div class="q"><span class="n">${i+1}</span><div style="flex:1;overflow:hidden"><b>${esc(t.t)}</b><span>${esc(t.a)}</span></div></div>`).join(''):'<div class="empty">File vide</div>'}</div>`;
- view_.innerHTML=h;updPP();updProg();view_.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{rateNow(+b.dataset.ps);render()});
+ view_.innerHTML=h;updPP();updProg();{const et=document.getElementById('eqT');if(et)et.onclick=()=>{S.eqOpen=!S.eqOpen;save();render()}}view_.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{rateNow(+b.dataset.ps);render()});
  const s=document.getElementById('seek');s.oninput=()=>{s.dragging=true};s.onchange=()=>{const d=decks[cur];if(d&&d.el.duration)d.el.currentTime=s.value/1000*d.el.duration;s.dragging=false};
  const f=document.getElementById('fade');f.oninput=()=>{S.fade=+f.value;document.getElementById('fv').textContent=S.fade?S.fade+' s':'désactivé';save()};
  view_.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>preset(b.dataset.pre));
@@ -449,15 +455,16 @@ function spotUrl(tr){const q=(tr.a?tr.a.split(/,| feat\.| ft\.| x |&/i)[0]+' ':'
 function sheetTrack(id,ctxId){const tr=T.get(id);const mine=ctxId&&ctxId.startsWith('u');const st=stars(tr);
  openSheet(`<h4>${esc(tr.t)}</h4><div class="sub">${esc(tr.a||'—')}${tr.y?' · '+tr.y:''}${tr.b?' · '+tr.b+' BPM':''} ${FILES.size?(hasFile(tr)?'· 🟢 sur le téléphone':'· pas sur le téléphone'):''}</div>
  <div class="stars">${[1,2,3,4,5].map(n=>`<button class="${n<=st?'on':''}" data-star="${n}">★</button>`).join('')}</div>
- <button class="go" data-a="sel">${inSel(id)?'✓ Dans ta sélection · retirer':'⭐ Ajouter à ma sélection'}</button>
- <div class="act">${hasFile(tr)?`<button data-a="play"><i>▶</i>Lire maintenant</button><button data-a="next"><i>⏭</i>Jouer juste après</button>`:''}
- <button data-a="add"><i>📋</i>Ajouter à une autre liste…</button><a href="${esc(spotUrl(tr))}" target="_blank" rel="noopener"><i>🔎</i>Voir sur Spotify (web)</a>
+ ${hasFile(tr)?(queue.i>=0?`<button class="go" data-a="next">⏭ Jouer juste après</button>`:`<button class="go" data-a="play">▶ Lire maintenant</button>`):`<button class="go" data-a="fetch">📥 Récupérer et jouer juste après</button><p class="help" style="margin:-4px 0 12px">Ce morceau n’est pas encore dans l’appli. Dans le sélecteur : ☰ → <b>Drive</b> (ou ton téléphone) → Musique → mes playlists → touche le morceau.</p>`}
+ <div class="act">${hasFile(tr)?(queue.i>=0?`<button data-a="play"><i>▶</i>Lire tout de suite</button>`:`<button data-a="next"><i>⏭</i>Jouer juste après</button>`):''}<button data-a="sel"><i>${inSel(id)?'✓':'⭐'}</i>${inSel(id)?'Retirer de ma sélection':'Ajouter à ma sélection'}</button>
+ <button data-a="add"><i>📋</i>Ajouter à une autre liste…</button>
  ${mine?`<button data-a="up"><i>⬆</i>Monter</button><button data-a="down"><i>⬇</i>Descendre</button><button data-a="rm" class="danger"><i>🗑</i>Retirer de la liste</button>`:''}</div>`);
  sheet.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const n=+b.dataset.star;putRating(tr,stars(tr)===n?0:n);sheet.querySelectorAll('[data-star]').forEach(x=>x.classList.toggle('on',+x.dataset.star<=S.ratings[id]));toast(S.ratings[id]?'⭐'.repeat(S.ratings[id]):'Note effacée');render()});
  sheet.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
   if(a==='play'){closeSheet();const l=ctxId?getList(ctxId):null;if(l){const ids=sortTracks(l.tracks,l.mine||l.rev?'orig':S.sort).map(t=>t.id);playQueue(ids,ids.indexOf(id),l.name)}else playQueue([id],0,'')}
   if(a==='next'){closeSheet();playNext(id)}
   if(a==='add'){pickListFor([id])}
+  if(a==='fetch'){pendingNext=id;closeSheet();pickFiles()}
   if(a==='sel'){toggleSel(id);closeSheet();render()}
   if(a==='spok'){putSpot(id,!S.spot[id]);closeSheet();render()}
   if(mine){const m=myList(ctxId);const i=m.tracks.indexOf(id);if(a==='up'&&i>0){[m.tracks[i-1],m.tracks[i]]=[m.tracks[i],m.tracks[i-1]]}if(a==='down'&&i<m.tracks.length-1){[m.tracks[i+1],m.tracks[i]]=[m.tracks[i],m.tracks[i+1]]}if(a==='rm'){m.tracks.splice(i,1);toast('Retiré')}if(['up','down','rm'].includes(a)){putList(m);closeSheet();render()}}})}
@@ -485,7 +492,15 @@ const qi=document.getElementById('q'),qx=document.getElementById('qx');let qt;
 qi.oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{qtxt=qi.value.trim();qx.style.display=qtxt?'block':'none';render()},120)};
 qx.onclick=()=>{qi.value='';qtxt='';qx.style.display='none';render()};
 view_.innerHTML='<div class="empty">Chargement de ta bibliothèque…</div>';
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* bouton retour Android : on reste dans l'appli */
+let quitting=false;try{history.replaceState({m:'root'},'');history.pushState({m:'app'},'')}catch(e){}
+window.addEventListener('popstate',()=>{if(quitting)return;try{history.pushState({m:'app'},'')}catch(e){}
+ if(sheet.classList.contains('open')){closeSheet();return}
+ if(qtxt){document.getElementById('q').value='';qtxt='';document.getElementById('qx').style.display='none';render();return}
+ if(view==='list'){back();return}if(view!=='home'){go('home');return}
+ openSheet(`<h4>Quitter Musique ?</h4><div class="sub">${wantPlay?'La musique va s’arrêter.':'Tu pourras revenir quand tu veux.'}</div><div class="act"><button onclick="closeSheet()"><i>🎵</i>Rester dans l’appli</button><button class="danger" id="qq"><i>🚪</i>Quitter</button></div>`);
+ document.getElementById('qq').onclick=()=>{quitting=true;wantPlay=false;decks.forEach(x=>x.el.pause());closeSheet();history.go(-2)}});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));let hadCtl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl){hadCtl=true;return}if(!wantPlay)location.reload();else toast('Nouvelle version prête : elle s’appliquera à la prochaine ouverture')})}
 fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{loadData(d);updPill();render();initStore()}).catch(()=>{view_.innerHTML='<div class="empty">Impossible de charger la bibliothèque. Recharge la page.</div>'});
 </script>
 </body>
