@@ -304,7 +304,7 @@ function onFiles(list){let n=0;const keyIdx=new Map();for(const tr of T.values()
    if(keyIdx.has(k)){fileTracks.add(keyIdx.get(k))}else{const id=-(extra.length+1);const parts=f.name.replace(/\.[a-z0-9]{2,4}$/i,'').split(' - ');const tr={id,t:parts.length>1?parts.slice(1).join(' - '):parts[0],a:parts.length>1?parts[0]:'',y:0,b:0,l:0,s:0,r0:0,f:k};T.set(id,tr);extra.push(id);fileTracks.add(id)}}}
  updPill();toast(n?`🎵 ${FILES.size} morceaux prêts à jouer`:'Aucun nouveau fichier audio');render()}
 fileIn.onchange=e=>{const l=[...e.target.files];e.target.value='';importFiles(l)};dirIn.onchange=e=>{const l=[...e.target.files];e.target.value='';importFiles(l)};
-function askImport(){openSheet(`<h4>📥 Importer ta musique</h4><div class="sub">Une seule fois, ensuite elle reste dans l’appli</div><div class="steps"><div><b>1</b><span>Touche <b>Choisir mes morceaux</b></span></div><div><b>2</b><span>Ouvre le dossier <b>Musique soirée</b> copié sur ton téléphone</span></div><div><b>3</b><span>Menu ⋮ → <b>Tout sélectionner</b>, puis valide</span></div></div><div class="act"><button onclick="closeSheet();pickFiles()"><i>🎵</i>Choisir mes morceaux</button><button onclick="closeSheet();pickDir()"><i>📁</i>Choisir un dossier entier</button></div>`)}
+function askImport(){openSheet(`<h4>📥 Importer ta musique</h4><div class="sub">Une seule fois, ensuite elle reste dans l’appli</div><div class="steps"><div><b>1</b><span>Touche <b>Choisir mes morceaux</b></span></div><div><b>2</b><span>Ouvre le dossier <b>Musique soiree</b> copié sur ton téléphone (ou ta bibliothèque complète)</span></div><div><b>3</b><span>Menu ⋮ → <b>Tout sélectionner</b>, puis valide</span></div></div><div class="act"><button onclick="closeSheet();pickFiles()"><i>🎵</i>Choisir mes morceaux</button><button onclick="closeSheet();pickDir()"><i>📁</i>Choisir un dossier entier</button></div>`)}
 /* ---------- musique stockée dans l'appli (OPFS) ---------- */
 let STORE=null;const OF=new Map();const BL=new Map(),RES=new Map();
 const fkey=name=>norm(String(name).normalize('NFC').replace(/\.[a-z0-9]{2,4}$/i,''));
@@ -318,7 +318,7 @@ function getUrl(tr){if(RES.has(tr.id))return Promise.resolve(RES.get(tr.id));if(
  BL.set(tr.id,p);p.catch(()=>BL.delete(tr.id));return p}
 let importing=false;
 async function importFiles(list){const files=[...list].filter(f=>/\.(mp3|m4a|aac|flac|wav|ogg)$/i.test(f.name)||(f.type||'').startsWith('audio'));if(!files.length){toast('Aucun fichier audio choisi');return}
- if(!STORE||!('createWritable' in FileSystemFileHandle.prototype)){onFiles(files);toast('Musique chargée pour cette session');return}
+ const tot=files.reduce((x,f)=>x+f.size,0);if(!STORE||!('createWritable' in FileSystemFileHandle.prototype)||tot>6e9){onFiles(files);toast(tot>6e9?`🎵 ${files.length} morceaux lus directement depuis le téléphone (sans copie)`:'Musique chargée pour cette session');return}
  importing=true;let done=0,skipped=0,bytes=0;const total=files.reduce((a,f)=>a+f.size,0);
  openSheet(`<h4>📥 Import de ta musique</h4><div class="sub" id="impS">0 / ${files.length}</div><div class="rmb" style="height:10px;margin:14px 0"><i id="impB" style="width:0%"></i></div><p class="help">Laisse l’écran allumé. À faire une seule fois : ensuite la musique reste dans l’appli.</p>`);
  for(const f of files){const k=fkey(f.name);try{const old=OF.get(k);if(old){const of=await old.getFile();if(of.size===f.size){skipped++;done++;bytes+=f.size;continue}}
