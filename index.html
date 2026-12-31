@@ -472,7 +472,7 @@ function pickListFor(ids){openSheet(`<h4>Ajouter à…</h4><div class="sub">${id
  sheet.querySelector('[data-new]').onclick=()=>newList(ids);
  sheet.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const m=myList(b.dataset.l);let n=0;ids.forEach(id=>{if(!m.tracks.includes(id)){m.tracks.push(id);n++}});putList(m);closeSheet();toast(`➕ ${n} ajouté${n>1?'s':''} à « ${m.name} »`);render()})}
 function newList(ids){openSheet(`<h4>Nouvelle liste</h4><div class="sub">Donne-lui un nom</div><input class="field" id="ln" placeholder="Ex. Apéro chez Seb" maxlength="40"><button class="btn prim" style="width:100%" id="lok">Créer</button>`);const i=document.getElementById('ln');setTimeout(()=>i.focus(),250);
- const ok=()=>{const name=i.value.trim()||'Ma liste';const l={id:'u'+Date.now(),name,tracks:(ids||[]).slice(),created:Date.now()};S.lists.push(l);putList(l);closeSheet();toast('⭐ Liste « '+name+' » créée');if(!ids||!ids.length){openList(l.id)}else render()};document.getElementById('lok').onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}}
+ const ok=()=>{const name=i.value.trim()||'Ma liste';const l={id:'u'+Date.now(),name,tracks:(ids||[]).slice(),created:Date.now()};S.lists.push(l);putList(l);closeSheet();toast('📋 Liste « '+name+' » créée');if(!ids||!ids.length){openList(l.id)}else render()};document.getElementById('lok').onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}}
 function sheetList(l,ids){const mine=!!l.mine;
  openSheet(`<h4>${esc(l.name)}</h4><div class="sub">${ids.length} titres</div><div class="act">
  <button data-a="top30"><i>🏆</i>Nouvelle liste avec les 30 meilleurs</button><button data-a="all"><i>➕</i>Tout ajouter à une liste…</button>
